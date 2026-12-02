@@ -1,6 +1,6 @@
-## Differential Geometry Tensor Library
+[![BuyMeACoffee](https://img.shields.io/badge/BuyMeA-Coffee-tan.svg)](https://buymeacoffee.com/thenumbernine)<br>
 
-[![Donate via Stripe](https://img.shields.io/badge/Donate-Stripe-green.svg)](https://buy.stripe.com/00gbJZ0OdcNs9zi288)<br>
+## Differential Geometry Tensor Library
 
 After using fixed-dimension vectors and tensors for a few decades, and having a few goes at designing a C++ math library around them,
 and then getting into differential geometry and relativity, and trying to design a C++ math library around that,
