@@ -76,9 +76,11 @@ struct quat : public vec4<Inner_> {
 
 	//angle-axis, where angle is in radians
 	quat fromAngleAxis() const {
-		Inner const c = cos(this->w / 2);
-		Inner const n = sqrt(this->x * this->x + this->y * this->y + this->z * this->z);
-		Inner const sn = sin(this->w / 2) / n;
+		Inner const halfAngle = this->w / Inner(2);
+		Inner const c = std::cos(halfAngle);
+		Inner const s = std::sin(halfAngle);
+		Inner const n = std::sqrt(this->x * this->x + this->y * this->y + this->z * this->z);
+		Inner const sn = s / n;
 		return {sn * this->x, sn * this->y, sn * this->z, c};
 	}
 
@@ -86,27 +88,18 @@ struct quat : public vec4<Inner_> {
 
 	quat toAngleAxis() const {
 		Inner const cosHalfAngle = clamp(this->w, (Inner)-1, (Inner)1);
-		Inner const halfAngle = acos(cosHalfAngle);
-		Inner const scale = sin(halfAngle);
-		if (std::abs(scale) <= angleAxisEpsilon) return quat(0,0,1,0);
-		return {this->x / scale, this->y / scale, this->z / scale, 2 * halfAngle};
+		Inner const scale = std::sqrt((Inner(1) - cosHalfAngle) * (Inner(1) + cosHalfAngle));
+		if (scale <= angleAxisEpsilon) return quat(0,0,1,0);
+		Inner const halfAngle = std::acos(cosHalfAngle);
+		return {this->x / scale, this->y / scale, this->z / scale, Inner(2) * halfAngle};
 	}
 
 	static quat mul(quat const &q, quat const &r) {
-		Inner const a = (q.w + q.x) * (r.w + r.x);
-		Inner const b = (q.z - q.y) * (r.y - r.z);
-		Inner const c = (q.x - q.w) * (r.y + r.z);
-		Inner const d = (q.y + q.z) * (r.x - r.w);
-		Inner const e = (q.x + q.z) * (r.x + r.y);
-		Inner const f = (q.x - q.z) * (r.x - r.y);
-		Inner const g = (q.w + q.y) * (r.w - r.z);
-		Inner const h = (q.w - q.y) * (r.w + r.z);
-
 		return {
-			 a - ( e + f + g + h) / 2,
-			-c + ( e - f + g - h) / 2,
-			-d + ( e - f - g + h) / 2,
-			 b + (-e - f + g + h) / 2,
+			q.w * r.x + q.x * r.w + q.y * r.z - q.z * r.y,
+			q.w * r.y - q.x * r.z + q.y * r.w + q.z * r.x,
+			q.w * r.z + q.x * r.y - q.y * r.x + q.z * r.w,
+			q.w * r.w - q.x * r.x - q.y * r.y - q.z * r.z,
 		};
 	}
 
@@ -116,7 +109,18 @@ struct quat : public vec4<Inner_> {
 	vec3 const & axis() const { return Super::template subset<3>(); }
 
 	vec3 rotate(vec3 const & v) const {
-		return (*this * quat(v) * conjugate()).axis();
+		Inner const x = this->x, y = this->y, z = this->z, w = this->w;
+		Inner const s = w * w - (x * x + y * y + z * z);
+		Inner const d2 = Inner(2) * (x * v.x + y * v.y + z * v.z);
+		Inner const w2 = Inner(2) * w;
+		Inner const cx = y * v.z - z * v.y;
+		Inner const cy = z * v.x - x * v.z;
+		Inner const cz = x * v.y - y * v.x;
+		return {
+			s * v.x + d2 * x + w2 * cx,
+			s * v.y + d2 * y + w2 * cy,
+			s * v.z + d2 * z + w2 * cz,
+		};
 	}
 
 	vec3 xAxis() const {
@@ -144,7 +148,15 @@ struct quat : public vec4<Inner_> {
 	}
 
 	mat3x3 toMatrix() const {
-		return mat3x3(xAxis(), yAxis(), zAxis()).transpose();
+		Inner const x = this->x, y = this->y, z = this->z, w = this->w;
+		Inner const xx = x * x, yy = y * y, zz = z * z;
+		Inner const xy = x * y, xz = x * z, yz = y * z;
+		Inner const wx = w * x, wy = w * y, wz = w * z;
+		return {
+			{Inner(1) - Inner(2) * (yy + zz), Inner(2) * (xy - wz), Inner(2) * (xz + wy)},
+			{Inner(2) * (xy + wz), Inner(1) - Inner(2) * (xx + zz), Inner(2) * (yz - wx)},
+			{Inner(2) * (xz - wy), Inner(2) * (yz + wx), Inner(1) - Inner(2) * (xx + yy)},
+		};
 	}
 
 	quat & operator*=(quat const & o) {
