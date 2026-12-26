@@ -88,11 +88,10 @@ struct quat : public vec4<Inner_> {
 
 	quat toAngleAxis() const {
 		Inner const cosHalfAngle = clamp(this->w, (Inner)-1, (Inner)1);
-		Inner const scale = std::sqrt(Inner(1) - cosHalfAngle * cosHalfAngle);
+		Inner const scale = std::sqrt((Inner(1) - cosHalfAngle) * (Inner(1) + cosHalfAngle));
 		if (scale <= angleAxisEpsilon) return quat(0,0,1,0);
 		Inner const halfAngle = std::acos(cosHalfAngle);
-		Inner const invScale = Inner(1) / scale;
-		return {this->x * invScale, this->y * invScale, this->z * invScale, Inner(2) * halfAngle};
+		return {this->x / scale, this->y / scale, this->z / scale, Inner(2) * halfAngle};
 	}
 
 	static quat mul(quat const &q, quat const &r) {

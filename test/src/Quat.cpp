@@ -169,6 +169,38 @@ void test_Quat() {
 			TEST_QUAT_EQ(vy, Tensor::quatf::vec3(3, 2, -1));
 			auto vz = rz.rotate(v);
 			TEST_QUAT_EQ(vz, Tensor::quatf::vec3(-2, 1, 3));
+
+			// verify toMatrix agrees with rotate
+			TEST_QUAT_EQ(rx.toMatrix() * v, vx);
+			TEST_QUAT_EQ(ry.toMatrix() * v, vy);
+			TEST_QUAT_EQ(rz.toMatrix() * v, vz);
+		}
+
+		{
+			// near-identity and near-180 float toAngleAxis precision (regression for 1 - w*w cancellation)
+			Tensor::quatf::vec3 const axis = Tensor::quatf::vec3(1.f, -2.f, 3.f).normalize();
+			for (float sign : {1.f, -1.f}) {
+				for (float angle : {0.0005f, 0.002f, 0.01f, 0.05f}) {
+					float const halfAngle = 0.5f * angle;
+					float const s = sign * std::sin(halfAngle);
+					float const c = sign * std::cos(halfAngle);
+					Tensor::quatf const q(axis.x * s, axis.y * s, axis.z * s, c);
+					Tensor::quatf const aa = q.toAngleAxis();
+
+					double const dw = Tensor::clamp(static_cast<double>(q.w), -1.0, 1.0);
+					double const dHalfAngle = std::acos(dw);
+					double const dScale = std::sin(dHalfAngle);
+					Tensor::quatf const expected(
+						static_cast<float>(static_cast<double>(q.x) / dScale),
+						static_cast<float>(static_cast<double>(q.y) / dScale),
+						static_cast<float>(static_cast<double>(q.z) / dScale),
+						static_cast<float>(2.0 * dHalfAngle));
+					TEST_QUAT_EQ(aa, expected);
+				}
+			}
+			// exact identity / negative identity returns fallback axis
+			TEST_QUAT_EQ(Tensor::quatf(0, 0, 0, 1).toAngleAxis(), Tensor::quatf(0, 0, 1, 0));
+			TEST_QUAT_EQ(Tensor::quatf(0, 0, 0, -1).toAngleAxis(), Tensor::quatf(0, 0, 1, 0));
 		}
 	}
 
